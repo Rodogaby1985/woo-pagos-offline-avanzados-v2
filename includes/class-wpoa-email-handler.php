@@ -8,6 +8,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Personaliza los emails de WooCommerce.
  */
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+// Agrega esta verificación
+ if ( ! class_exists( 'WPOA_Email_Handler' ) ) {
+
 class WPOA_Email_Handler {
 
     private $whatsapp_number;
@@ -93,6 +100,7 @@ class WPOA_Email_Handler {
                 <?php endif; ?>
             </div>
             <?php
-        }
-    }
+			}
+		}
+	}
 }

@@ -4,26 +4,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * WPOA_Thankyou_Page
+ * WPOA_Thankyou_Page v2.1
  *
  * Personaliza la página de agradecimiento (Order Received) y ahora también la página de Ver Pedido.
  */
 class WPOA_Thankyou_Page {
 
     private $whatsapp_number;
-    private $payment_page_slug; // Aunque ya no se usa para la URL, puede estar aquí
-    private $amount_threshold;
+    // private $payment_page_slug; // Reservado para uso futuro
+    // private $amount_threshold;   // Reservado para uso futuro
 
     public function __construct() {
         // Hook para la página de agradecimiento
         add_action( 'woocommerce_thankyou_wpoa_manual_payment', array( $this, 'display_payment_instructions' ) );
         
         // Nuevo hook para la página de "Ver Pedido" en la cuenta del cliente
-        add_action( 'woocommerce_view_order', array( $this, 'display_whatsapp_button_on_view_order' ), 20 ); // Prioridad para mostrar después del resumen
+        add_action( 'woocommerce_view_order', array( $this, 'display_whatsapp_button_on_view_order' ), 20 );
 
         $this->whatsapp_number = get_option( 'wpoa_whatsapp_number', '' );
-        $this->payment_page_slug = get_option( 'wpoa_pagos_offline_avanzados_payment_page_slug', 'pagos' );
-        $this->amount_threshold = floatval( get_option( 'wpoa_amount_threshold', 400000 ) ); // Obtener el monto límite configurable
+        // $this->payment_page_slug = get_option( 'wpoa_pagos_offline_avanzados_payment_page_slug', 'pagos' );
+        // $this->amount_threshold = floatval( get_option( 'wpoa_amount_threshold', 400000 ) );
     }
 
     /**
@@ -46,7 +46,7 @@ class WPOA_Thankyou_Page {
 
         // Generar el mensaje de WhatsApp usando la función auxiliar centralizada
         $whatsapp_raw_message = WPOA_Pagos_Offline_Avanzados::generate_whatsapp_raw_message( $order, 'thankyou' );
-        $whatsapp_url = WPOA_Pagos_Offline_Avanzados::wpoa_get_whatsapp_url( $this->whatsapp_number, $whatsapp_raw_message );
+        $whatsapp_url = WPOA_Pagos_Offline_avanzados::wpoa_get_whatsapp_url( $this->whatsapp_number, $whatsapp_raw_message );
         
         ?>
         <div class="wpoa-payment-instructions" style="background-color: #f8f8f8; border: 1px solid #eee; padding: 20px; margin-top: 20px; text-align: center;">
@@ -73,7 +73,7 @@ class WPOA_Thankyou_Page {
 
             <?php if ( ! empty( $this->whatsapp_number ) ) : ?>
                 <a href="<?php echo esc_url( $whatsapp_url ); ?>" class="button alt wpoa-whatsapp-button" target="_blank">
-                    <?php esc_html_e( 'Enviar Comprobante y Datos de Pedido por WhatsApp', 'woo-pagos-offline-avanzados' ); ?>
+                    <?php esc_html_e( 'Enviar Comprobante por WhatsApp', 'woo-pagos-offline-avanzados' ); ?>
                 </a>
                 <p class="description"><?php esc_html_e( 'Se abrirá tu WhatsApp con un mensaje pre-cargado.', 'woo-pagos-offline-avanzados' ); ?></p>
             <?php else : ?>
@@ -81,7 +81,6 @@ class WPOA_Thankyou_Page {
             <?php endif; ?>
         </div>
         <script>
-        // Esta función se moverá al archivo JS dedicado, pero se mantiene aquí para la visibilidad si no se carga el JS externo
         function wpoaCopyToClipboard(elementId) {
             var copyText = document.getElementById(elementId);
             var textArea = document.createElement("textarea");
@@ -98,27 +97,29 @@ class WPOA_Thankyou_Page {
 
     /**
      * Muestra el botón de WhatsApp en la página de "Ver Pedido" del cliente.
-     *
-     * @param int $order_id El ID del pedido.
      */
     public function display_whatsapp_button_on_view_order( $order_id ) {
         $order = wc_get_order( $order_id );
 
-        // Solo mostrar si el método de pago es el nuestro y el estado es "on-hold"
-        // (O si el estado del pedido lo permite para enviar comprobante)
-        if ( ! $order || $order->get_payment_method() !== 'wpoa_manual_payment' || $order->get_status() !== 'on-hold' ) {
+        if ( ! $order ) {
+            return;
+        }
+
+        // Permitir mostrar el botón en múltiples estados donde sea relevante
+        $allowed_statuses = array( 'on-hold', 'pending', 'processing' );
+        if ( $order->get_payment_method() !== 'wpoa_manual_payment' || ! in_array( $order->get_status(), $allowed_statuses ) ) {
             return;
         }
 
         $whatsapp_number = get_option( 'wpoa_whatsapp_number', '' );
         
-        // Generar el mensaje de WhatsApp usando la función auxiliar centralizada
+        // Generar el mensaje de WhatsApp
         $whatsapp_raw_message = WPOA_Pagos_Offline_Avanzados::generate_whatsapp_raw_message( $order, 'view_order' );
         $whatsapp_url = WPOA_Pagos_Offline_Avanzados::wpoa_get_whatsapp_url( $whatsapp_number, $whatsapp_raw_message );
         
         ?>
         <div class="woocommerce-MyAccount-content" style="text-align: center; margin-top: 20px; padding: 20px; border: 1px solid #eee; background-color: #f8f8f8;">
-            <p style="font-weight: bold; font-size: 1.1em;"><?php esc_html_e( 'Para enviar tu comprobante de pago por WhatsApp y acelerar el procesamiento de tu pedido, haz clic aquí:', 'woo-pagos-offline-avanzados' ); ?></p>
+            <p style="font-weight: bold; font-size: 1.1em;"><?php esc_html_e( 'Enviar comprobante de pago por WhatsApp:', 'woo-pagos-offline-avanzados' ); ?></p>
             <?php if ( ! empty( $whatsapp_number ) ) : ?>
                 <a href="<?php echo esc_url( $whatsapp_url ); ?>" class="button alt wpoa-whatsapp-button" target="_blank" style="margin-top: 15px;">
                     <?php esc_html_e( 'Enviar Comprobante de Pago por WhatsApp', 'woo-pagos-offline-avanzados' ); ?>
@@ -130,5 +131,4 @@ class WPOA_Thankyou_Page {
         </div>
         <?php
     }
-
 }

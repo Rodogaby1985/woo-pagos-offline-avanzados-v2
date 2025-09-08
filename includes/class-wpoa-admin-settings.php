@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * WPOA_Admin_Settings
+ * WPOA_Admin_Settings 2.1
  *
  * Maneja los ajustes del plugin en el panel de administración.
  */
@@ -70,13 +70,14 @@ class WPOA_Admin_Settings {
             array( 'id' => 'wpoa_bank_account_2', 'description' => 'Datos para pedidos con monto mayor o igual al límite configurado.' )
         );
 
-        // Campo para Número de WhatsApp
+        // Campo para Número de WhatsApp (CORREGIDO)
         add_settings_field(
             'wpoa_whatsapp_number',
             __( 'Número de WhatsApp de Contacto', 'woo-pagos-offline-avanzados' ),
             array( $this, 'whatsapp_number_field_callback' ),
             'wpoa-pagos-offline-avanzados-settings',
-            'wpoa_bank_accounts_section'
+            'wpoa_bank_accounts_section',
+            array( 'id' => 'wpoa_whatsapp_number' ) // ✅ Argumentos agregados
         );
 
         // Nuevos campos para URL base de WhatsApp
@@ -95,7 +96,6 @@ class WPOA_Admin_Settings {
             'wpoa-pagos-offline-avanzados-settings',
             'wpoa_bank_accounts_section'
         );
-
 
         // Sección de Caducidad del Link
         add_settings_section(
@@ -127,25 +127,14 @@ class WPOA_Admin_Settings {
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_amount_threshold', array( 'sanitize_callback' => 'floatval' ) );
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_bank_account_1', array( 'sanitize_callback' => array( $this, 'sanitize_bank_account_data' ) ) );
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_bank_account_2', array( 'sanitize_callback' => array( $this, 'sanitize_bank_account_data' ) ) );
-        register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_whatsapp_number', array( 'sanitize_callback' => array( $this, 'sanitize_whatsapp_number' ) ) ); // <-- Esta línea es CRUCIAL
+        register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_whatsapp_number', array( 'sanitize_callback' => array( $this, 'sanitize_whatsapp_number' ) ) );
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_whatsapp_base_url_mobile', array( 'sanitize_callback' => 'sanitize_text_field' ) );
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_whatsapp_base_url_desktop', array( 'sanitize_callback' => 'sanitize_text_field' ) );
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_link_expiration_enabled', array( 'sanitize_callback' => 'sanitize_text_field' ) );
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_expiration_hours', array( 'sanitize_callback' => 'absint' ) );
 
         // El slug de la página de pagos ya no es necesario en la interfaz.
-        // Pero el registro se mantiene para compatibilidad si estaba en la DB.
         register_setting( 'wpoa-pagos-offline-avanzados-settings', 'wpoa_pagos_offline_avanzados_payment_page_slug', array( 'sanitize_callback' => 'sanitize_title' ) );
-        /* El campo de la interfaz ya no se renderiza para evitar confusión:
-        add_settings_field(
-            'wpoa_pagos_offline_avanzados_payment_page_slug',
-            __( 'Slug de la Página de Pagos', 'woo-pagos-offline-avanzados' ),
-            array( $this, 'text_field_callback' ),
-            'wpoa-pagos-offline-avanzados-settings',
-            'wpoa_link_expiration_section',
-            array( 'id' => 'wpoa_pagos_offline_avanzados_payment_page_slug', 'description' => 'Define el segmento de URL para la página de cobro única (ej. "pagos"). Por defecto: pagos. Si lo cambias, ve a Ajustes > Enlaces permanentes y guarda cambios.' )
-        );
-        */
     }
 
     /**
@@ -166,7 +155,7 @@ class WPOA_Admin_Settings {
      * Callback para campos de texto genéricos.
      */
     public function text_field_callback( $args ) {
-        $id = esc_attr( $args['id'] );
+        $id = isset($args['id']) ? esc_attr( $args['id'] ) : '';
         $value = esc_attr( get_option( $id, '' ) );
         echo "<input type='text' id='$id' name='$id' value='$value' class='regular-text' />";
         if ( ! empty( $args['description'] ) ) {
@@ -174,11 +163,11 @@ class WPOA_Admin_Settings {
         }
     }
 
-     /**
+    /**
      * Callback para checkbox genéricos.
      */
     public function checkbox_field_callback( $args ) {
-        $id = esc_attr( $args['id'] );
+        $id = isset($args['id']) ? esc_attr( $args['id'] ) : '';
         $value = get_option( $id );
         echo "<input type='checkbox' id='$id' name='$id' value='yes' " . checked( 'yes', $value, false ) . " />";
         echo "<label for='$id'>" . esc_html( $args['label'] ) . "</label>";
@@ -188,17 +177,16 @@ class WPOA_Admin_Settings {
      * Callback para el campo de monto límite.
      */
     public function amount_threshold_field_callback() {
-        $threshold = get_option( 'wpoa_amount_threshold', 400000 ); // Valor por defecto 400.000
+        $threshold = get_option( 'wpoa_amount_threshold', 400000 );
         echo '<input type="number" step="0.01" min="0" id="wpoa_amount_threshold" name="wpoa_amount_threshold" value="' . esc_attr( $threshold ) . '" class="regular-text" />';
         echo '<p class="description">' . esc_html__( 'Monto en la moneda base de WooCommerce a partir del cual se utilizará la segunda cuenta bancaria. (Ej: 400000).', 'woo-pagos-offline-avanzados' ) . '</p>';
     }
-
 
     /**
      * Callback para el campo de cuenta bancaria (Alias/CBU/Titular).
      */
     public function bank_account_field_callback( $args ) {
-        $id = esc_attr( $args['id'] );
+        $id = isset($args['id']) ? esc_attr( $args['id'] ) : '';
         $options = get_option( $id );
         $alias = isset( $options['alias'] ) ? esc_attr( $options['alias'] ) : '';
         $cbu = isset( $options['cbu'] ) ? esc_attr( $options['cbu'] ) : '';
@@ -216,13 +204,12 @@ class WPOA_Admin_Settings {
     }
 
     /**
-     * Callback para el campo de número de WhatsApp.
-     * Corregido: 'name' del input ahora coincide exactamente con el nombre de la opción registrada.
+     * Callback para el campo de número de WhatsApp (MEJORADO).
      */
     public function whatsapp_number_field_callback( $args ) {
-        $id = esc_attr( $args['id'] ); // $id es 'wpoa_whatsapp_number'
+        $id = isset($args['id']) ? esc_attr( $args['id'] ) : 'wpoa_whatsapp_number';
         $value = esc_attr( get_option( $id, '' ) );
-        echo "<input type='text' id='$id' name='wpoa_whatsapp_number' value='$value' class='regular-text' placeholder='Ej: 5491112345678' />"; // <-- CORRECCIÓN CLAVE AQUÍ: name='wpoa_whatsapp_number'
+        echo "<input type='text' id='$id' name='$id' value='$value' class='regular-text' placeholder='Ej: 5491112345678' />";
         echo "<p class='description'>" . esc_html__( 'Ingresa tu número de WhatsApp con el código de país y de área, sin el "+" ni espacios. Ej: 5491112345678 para Argentina, Buenos Aires.', 'woo-pagos-offline-avanzados' ) . "</p>";
     }
 
@@ -255,7 +242,6 @@ class WPOA_Admin_Settings {
         <?php
     }
 
-
     /**
      * Saneamiento de los datos de la cuenta bancaria.
      */
@@ -278,11 +264,10 @@ class WPOA_Admin_Settings {
 
     /**
      * Saneamiento personalizado para el número de WhatsApp.
-     * Elimina cualquier carácter no numérico.
      */
     public function sanitize_whatsapp_number( $number ) {
         error_log( 'WPOA WhatsApp Saneamiento: Valor recibido: ' . $number );
-        $sanitized_number = preg_replace('/[^0-9]/', '', $number); // Solo deja números
+        $sanitized_number = preg_replace('/[^0-9]/', '', $number);
         error_log( 'WPOA WhatsApp Saneamiento: Valor saneado: ' . $sanitized_number );
         return sanitize_text_field( $sanitized_number );
     }
@@ -296,8 +281,8 @@ class WPOA_Admin_Settings {
             <h1><?php esc_html_e( 'Ajustes de Pagos Offline Avanzados', 'woo-pagos-offline-avanzados' ); ?></h1>
             <form action="options.php" method="post">
                 <?php
-                settings_fields( 'wpoa-pagos-offline-avanzados-settings' ); // Grupo de ajustes
-                do_settings_sections( 'wpoa-pagos-offline-avanzados-settings' ); // Nombre de la página de ajustes
+                settings_fields( 'wpoa-pagos-offline-avanzados-settings' );
+                do_settings_sections( 'wpoa-pagos-offline-avanzados-settings' );
                 submit_button( __( 'Guardar Cambios', 'woo-pagos-offline-avanzados' ) );
                 ?>
             </form>
